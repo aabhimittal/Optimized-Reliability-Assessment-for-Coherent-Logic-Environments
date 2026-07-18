@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "oracle-q"
+version = "0.1.0"
+description = "ORACLE: Optimized Reliability Assessment for Coherent Logic Environments - AI-driven reliability assessment for quantum circuits"
+readme = "README.md"
+license = { file = "LICENSE" }
+authors = [{ name = "Abhishek Mittal" }]
+requires-python = ">=3.10"
+keywords = [
+    "quantum-computing",
+    "machine-learning",
+    "reliability",
+    "noise-modeling",
+    "error-correction",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.24",
+    "scikit-learn>=1.3",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov>=4.0",
+    "ruff>=0.4",
+]
+
+[project.scripts]
+oracle-q = "oracle_q.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/aabhimittal/Optimized-Reliability-Assessment-for-Coherent-Logic-Environments"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501"]
