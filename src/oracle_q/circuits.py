@@ -130,6 +130,23 @@ class QuantumCircuit:
                 frontier[q] = layer
         return max(frontier, default=0)
 
+    def layers(self) -> list[list[Gate]]:
+        """Greedy as-soon-as-possible partition into non-overlapping gate layers.
+
+        ``len(circuit.layers()) == circuit.depth()``. Simulation and timing
+        both schedule against this partition, so they stay consistent.
+        """
+        layers: list[list[Gate]] = []
+        frontier = [0] * self.num_qubits
+        for gate in self.gates:
+            layer_idx = max(frontier[q] for q in gate.qubits)
+            while len(layers) <= layer_idx:
+                layers.append([])
+            layers[layer_idx].append(gate)
+            for q in gate.qubits:
+                frontier[q] = layer_idx + 1
+        return layers
+
     def gate_counts(self) -> dict[str, int]:
         counts: dict[str, int] = {}
         for gate in self.gates:

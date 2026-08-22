@@ -62,20 +62,6 @@ def simulate_ideal(circuit: QuantumCircuit) -> np.ndarray:
     return state.reshape(-1)
 
 
-def _layers(circuit: QuantumCircuit) -> list[list[Gate]]:
-    """Greedy partition of the circuit into layers of non-overlapping gates."""
-    layers: list[list[Gate]] = []
-    frontier = [0] * circuit.num_qubits
-    for gate in circuit.gates:
-        layer_idx = max(frontier[q] for q in gate.qubits)
-        while len(layers) <= layer_idx:
-            layers.append([])
-        layers[layer_idx].append(gate)
-        for q in gate.qubits:
-            frontier[q] = layer_idx + 1
-    return layers
-
-
 @dataclass
 class SimulationResult:
     fidelity: float
@@ -140,12 +126,18 @@ class NoisySimulator:
     def _run_trajectory(self, circuit: QuantumCircuit) -> np.ndarray:
         dev = self.device
         state = _initial_state(circuit.num_qubits)
-        for layer in _layers(circuit):
+        for layer in circuit.layers():
             has_2q = any(g.num_qubits == 2 for g in layer)
             duration = dev.gate_time_2q if has_2q else dev.gate_time_1q
             for gate in layer:
                 state = _apply_gate(state, gate)
-                p_err = dev.gate_error_2q if gate.num_qubits == 2 else dev.gate_error_1q
+                # Per-qubit / per-pair calibration where available, else the
+                # device-wide default.
+                p_err = (
+                    dev.error_2q(*gate.qubits)
+                    if gate.num_qubits == 2
+                    else dev.error_1q(gate.qubits[0])
+                )
                 for q in gate.qubits:
                     state = self._depolarize(state, q, p_err)
             for q in range(circuit.num_qubits):
@@ -160,14 +152,24 @@ class NoisySimulator:
         self, circuit: QuantumCircuit, num_trajectories: int = 100
     ) -> SimulationResult:
         """Estimate ``<psi_ideal| rho_noisy |psi_ideal>`` by trajectory averaging."""
+        if num_trajectories < 1:
+            raise ValueError("num_trajectories must be >= 1")
         ideal = simulate_ideal(circuit)
         overlaps = np.empty(num_trajectories)
         for i in range(num_trajectories):
             traj = self._run_trajectory(circuit).reshape(-1)
             overlaps[i] = np.abs(np.vdot(ideal, traj)) ** 2
-        std_err = float(overlaps.std(ddof=1) / np.sqrt(num_trajectories)) if num_trajectories > 1 else 0.0
+        # An overlap is a probability, but finite-precision arithmetic over a
+        # long trajectory can land a hair outside [0, 1]. Left unclamped those
+        # excursions propagate into labels and break downstream invariants.
+        np.clip(overlaps, 0.0, 1.0, out=overlaps)
+        std_err = (
+            float(overlaps.std(ddof=1) / np.sqrt(num_trajectories))
+            if num_trajectories > 1
+            else 0.0
+        )
         return SimulationResult(
-            fidelity=float(overlaps.mean()),
+            fidelity=float(np.clip(overlaps.mean(), 0.0, 1.0)),
             fidelity_std_error=std_err,
             num_trajectories=num_trajectories,
         )

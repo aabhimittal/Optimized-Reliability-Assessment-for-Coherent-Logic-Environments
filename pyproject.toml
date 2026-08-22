@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "oracle-q"
-version = "0.1.0"
+version = "0.2.0"
 description = "ORACLE: Optimized Reliability Assessment for Coherent Logic Environments - AI-driven reliability assessment for quantum circuits"
 readme = "README.md"
 license = { file = "LICENSE" }
